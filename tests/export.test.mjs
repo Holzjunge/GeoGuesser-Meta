@@ -107,3 +107,31 @@ test('export skips an upload whose blob cannot be read', async () => {
   const data = JSON.parse(await (await buildExport(s, new Date())).text());
   assert.deepEqual(data.uploads.map((u) => u.qid), ['b']);
 });
+
+const base = (over) => ({ app: 'geometa', version: 1, exportedAt: 'x', meta: { totalXp: 500 }, progress: {}, uploads: [], ...over });
+
+test('progress entry missing streak is rejected, store unchanged', async () => {
+  const s = await filled();
+  const before = await s.loadProgress();
+  const data = base({ progress: { z: { correct: 1, wrong: 0, lastSeen: 1 } } });
+  assert.equal(parseImport(JSON.stringify(data)).ok, false);
+  await assert.rejects(applyImport(s, data));
+  assert.deepEqual(await s.loadProgress(), before);
+  assert.equal((await s.loadMeta()).totalXp, 70);
+});
+
+test('invalid base64 upload aborts import without partial writes', async () => {
+  const s = createLocalStore(fakeStorage());
+  const data = base({ progress: { z: p(1, 0, 1) }, uploads: [{ qid: 'u', contentType: 'image/png', data: '!!!' }] });
+  await assert.rejects(applyImport(s, data));
+  assert.deepEqual(await s.loadProgress(), {});
+  assert.equal((await s.loadMeta()).totalXp, 0);
+  assert.deepEqual(await s.loadUploads(), {});
+});
+
+test('duplicate upload qids are counted once', async () => {
+  const s = createLocalStore(fakeStorage());
+  const u = { qid: 'a', contentType: 'image/png', data: btoa('\x02') };
+  const res = await applyImport(s, base({ uploads: [u, u] }));
+  assert.equal(res.uploads, 1);
+});

@@ -62,7 +62,8 @@ function validate(data) {
     }
   }
   for (const p of Object.values(data.progress)) {
-    if (!isObj(p) || typeof p.correct !== 'number' || typeof p.wrong !== 'number') {
+    const nonNeg = (n) => Number.isInteger(n) && n >= 0;
+    if (!isObj(p) || !nonNeg(p.streak) || !nonNeg(p.correct) || !nonNeg(p.wrong) || !Number.isFinite(p.lastSeen)) {
       return 'Die Datei enthält ungültigen Fortschritt.';
     }
   }
@@ -85,7 +86,8 @@ export async function applyImport(store, data) {
   if (error) throw new Error(error);
 
   // Decode everything first so a bad upload cannot cause partial writes.
-  const decoded = data.uploads.map((u) => {
+  const seen = new Set();
+  const decoded = data.uploads.filter((u) => !seen.has(u.qid) && seen.add(u.qid)).map((u) => {
     let bytes;
     try {
       bytes = fromBase64(u.data);

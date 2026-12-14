@@ -1,7 +1,7 @@
 // Smoke test: serves the repo root with python's http.server and drives Chromium.
 // Run: node tests/e2e/smoke.mjs   (optional SMOKE_SHOTS=<dir> saves screenshots)
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,15 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const flags = JSON.parse(readFileSync(join(root, 'data/q/flags.json'), 'utf8'));
 const countries = JSON.parse(readFileSync(join(root, 'data/countries.json'), 'utf8'));
+// The upload checks use the first question without a picture (chapter order), wherever it lives.
+const chapterIds = JSON.parse(readFileSync(join(root, 'data/chapters.json'), 'utf8'))
+  .sort((a, b) => a.order - b.order)
+  .map((c) => c.id);
+const missingQ = chapterIds
+  .filter((id) => existsSync(join(root, `data/q/${id}.json`)))
+  .flatMap((id) => JSON.parse(readFileSync(join(root, `data/q/${id}.json`), 'utf8')))
+  .find((q) => q.image.kind === 'missing');
+assert.ok(missingQ, 'content needs at least one missing question for the upload checks');
 const shots = process.env.SMOKE_SHOTS;
 
 function freePort() {
@@ -113,13 +122,13 @@ async function run(browser, base, width, height) {
   // Missing images
   await page.goto(base + '#fehlend');
   await page.locator('.missing-item').first().waitFor();
-  assert.ok((await page.locator('main').textContent()).includes('Flagge von Monaco'), `${label}: missing label`);
+  assert.ok((await page.locator('main').textContent()).includes(missingQ.missingLabel), `${label}: missing label`);
   await noHorizontalScroll(page, `${label} fehlend`);
 
   // Upload: a PDF is rejected, a 3000x2000 PNG is shrunk to <= 1600 px and the question leaves the list
   const countText = async () => Number((await page.locator('#nav-missing').textContent()).replace(/\D/g, ''));
   const playable = async () => {
-    await page.goto(base + '#kapitel-flags');
+    await page.goto(base + `#kapitel-${missingQ.chapter}`);
     await page.locator('.row-count').first().waitFor();
     const t = await page.locator('.row-count').allTextContents();
     return t.reduce((n, x) => n + Number(x.split('/')[1]), 0);
@@ -130,10 +139,11 @@ async function run(browser, base, width, height) {
   const itemsBefore = await page.locator('.missing-item').count();
   const navBefore = await countText();
   assert.equal(itemsBefore, navBefore, `${label}: list and menu counter agree`);
-  const monaco = page.locator('.missing-item', { hasText: 'Flagge von Monaco' });
-  await monaco.locator('input[type=file]').setInputFiles({ name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 not an image') });
-  await monaco.locator('.upload-status.error').waitFor();
-  assert.ok((await monaco.locator('.upload-status').textContent()).includes('Bild konnte nicht gelesen werden'), `${label}: pdf error`);
+  const target = page.locator('.missing-item', { hasText: missingQ.missingLabel });
+  assert.equal(await target.count(), 1, `${label}: missing item found once`);
+  await target.locator('input[type=file]').setInputFiles({ name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 not an image') });
+  await target.locator('.upload-status.error').waitFor();
+  assert.ok((await target.locator('.upload-status').textContent()).includes('Bild konnte nicht gelesen werden'), `${label}: pdf error`);
   assert.equal(await page.locator('.missing-item').count(), itemsBefore, `${label}: list unchanged after pdf`);
   assert.equal(await countText(), navBefore, `${label}: counter unchanged after pdf`);
   const png = Buffer.from(await page.evaluate(async () => {
@@ -144,7 +154,7 @@ async function run(browser, base, width, height) {
     const b = await new Promise((r) => c.toBlob(r, 'image/png'));
     return [...new Uint8Array(await b.arrayBuffer())];
   }));
-  await monaco.locator('input[type=file]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: png });
+  await target.locator('input[type=file]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: png });
   await page.locator('.note[role=status]:not([hidden])').waitFor();
   assert.equal(await page.locator('.missing-item').count(), itemsBefore - 1, `${label}: item left the list`);
   assert.equal(await countText(), navBefore - 1, `${label}: counter dropped by one`);

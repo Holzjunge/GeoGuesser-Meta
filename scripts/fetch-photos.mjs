@@ -29,9 +29,13 @@ function plainText(html) {
     .trim();
 }
 
+// Nur dieser Fehler führt dazu, dass eine Frage auf "missing" herabgestuft wird.
+export class RejectedError extends Error {}
+
 function info(apiResponse) {
   const page = Object.values(apiResponse?.query?.pages ?? {})[0];
   const ii = page?.imageinfo?.[0];
+  if (page && "missing" in page) throw new RejectedError(`Datei fehlt auf Commons: ${page.title}`);
   if (!ii) throw new Error(`Keine imageinfo für ${page?.title ?? "unbekannte Datei"}`);
   return ii;
 }
@@ -46,7 +50,7 @@ export function toQuestionImage(apiResponse) {
   const ii = info(apiResponse);
   const meta = ii.extmetadata ?? {};
   const license = plainText(meta.LicenseShortName?.value);
-  if (!licenseAllowed(license)) throw new Error(`Lizenz nicht erlaubt: ${license || "(keine)"}`);
+  if (!licenseAllowed(license)) throw new RejectedError(`Lizenz nicht erlaubt: ${license || "(keine)"}`);
   return {
     kind: "photo",
     credit: plainText(meta.Artist?.value) || "Unbekannt",
@@ -56,20 +60,36 @@ export function toQuestionImage(apiResponse) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function get(url) {
+
+async function get(fetchFn, url, wait) {
+  let lastErr;
   for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch(url, { headers: { "User-Agent": UA } });
-    if (res.status === 429 || res.status === 503) { await sleep(5000 * (attempt + 1)); continue; }
-    if (!res.ok) throw new Error(`HTTP ${res.status} für ${url}`);
-    return res;
+    let delay = 5000 * (attempt + 1);
+    try {
+      const res = await fetchFn(url, { headers: { "User-Agent": UA } });
+      if (res.ok) return res;
+      if (res.status !== 429 && res.status !== 503) throw Object.assign(new Error(`HTTP ${res.status} für ${url}`), { fatal: true });
+      const ra = Number(res.headers?.get?.("retry-after"));
+      if (Number.isFinite(ra) && ra > 0) delay = Math.min(ra, 120) * 1000;
+      lastErr = new Error(`HTTP ${res.status} (zu viele Anfragen): ${url}`);
+    } catch (e) {
+      if (e.fatal) throw e;
+      lastErr = e;
+    }
+    if (attempt < 3) await wait(delay);
   }
-  throw new Error(`Zu viele Anfragen: ${url}`);
+  throw lastErr;
 }
 
-async function main() {
-  const { default: sharp } = await import("sharp");
-  const dir = path.join(ROOT, "data", "q");
-  let done = 0, missing = 0;
+// Eine Frage pro Zeile, damit das Layout stabil und diff-freundlich bleibt.
+export function formatQuestions(questions) {
+  return "[\n" + questions.map((q) => "  " + JSON.stringify(q)).join(",\n") + "\n]\n";
+}
+
+export async function main({ fetchFn = fetch, root = ROOT, wait = sleep, sharpFn, log = console } = {}) {
+  sharpFn ??= (await import("sharp")).default;
+  const dir = path.join(root, "data", "q");
+  let done = 0, missing = 0, retry = 0;
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
     const fp = path.join(dir, file);
     const questions = JSON.parse(readFileSync(fp, "utf8"));
@@ -79,26 +99,33 @@ async function main() {
       if (!im || im.kind !== "photo" || !im.commons || im.src) continue;
       try {
         const url = `${API}?action=query&format=json&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=800&titles=${encodeURIComponent(im.commons)}`;
-        const api = await (await get(url)).json();
+        const api = await (await get(fetchFn, url, wait)).json();
         const meta = toQuestionImage(api);
-        const buf = Buffer.from(await (await get(thumbUrl(api))).arrayBuffer());
-        mkdirSync(path.join(ROOT, "img", "photos"), { recursive: true });
-        await sharp(buf).resize({ width: 800, withoutEnlargement: true }).webp({ quality: 80 })
-          .toFile(path.join(ROOT, "img", "photos", `${q.id}.webp`));
+        const buf = Buffer.from(await (await get(fetchFn, thumbUrl(api), wait)).arrayBuffer());
+        mkdirSync(path.join(root, "img", "photos"), { recursive: true });
+        await sharpFn(buf).resize({ width: 800, withoutEnlargement: true }).webp({ quality: 80 })
+          .toFile(path.join(root, "img", "photos", `${q.id}.webp`));
         q.image = { ...meta, src: `img/photos/${q.id}.webp`, commons: im.commons };
         done++;
+        changed = true;
       } catch (e) {
-        console.warn(`${q.id}: ${e.message} -> missing`);
-        q.image = { kind: "missing" };
-        q.missingLabel = q.missingLabel || im.commons.replace(/^File:/, "");
-        missing++;
+        if (e instanceof RejectedError) {
+          log.warn(`${q.id}: ${e.message} -> missing`);
+          q.image = { kind: "missing" };
+          q.missingLabel = q.missingLabel || im.commons.replace(/^File:/, "");
+          missing++;
+          changed = true;
+        } else {
+          log.warn(`${q.id}: ${e.message} -> später erneut versuchen`);
+          retry++;
+        }
       }
-      changed = true;
-      await sleep(300);
+      await wait(300);
     }
-    if (changed) writeFileSync(fp, JSON.stringify(questions, null, 2) + "\n");
+    if (changed) writeFileSync(fp, formatQuestions(questions));
   }
-  console.log(`Fotos geladen: ${done}, als missing markiert: ${missing}`);
+  log.log(`Fotos geladen: ${done}, als missing markiert: ${missing}, später erneut versuchen: ${retry}`);
+  return { done, missing, retry };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

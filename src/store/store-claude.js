@@ -90,12 +90,22 @@ export async function createClaudeStore({ db, user, assets, downloads }) {
     },
     // Two devices may each add XP to a stale total; never lower the stored value.
     async saveMeta({ totalXp }) {
+      if (!isCount(totalXp)) throw new Error('invalid totalXp');
       const snap = await freshSnapshot(metaDoc);
       const stored = snap.exists ? snap.data()?.totalXp : undefined;
       const current = isCount(stored) ? stored : null;
       const next = Math.max(current ?? 0, totalXp);
       if (next === current) return;
       await metaDoc.set({ totalXp: next });
+    },
+    // Additive across devices: adds to the value the store confirms, not a cached one.
+    async addXp(delta) {
+      if (!isCount(delta)) throw new Error('invalid xp delta');
+      const snap = await freshSnapshot(metaDoc);
+      const stored = snap.exists ? snap.data()?.totalXp : undefined;
+      const totalXp = (isCount(stored) ? stored : 0) + delta;
+      await metaDoc.set({ totalXp });
+      return { totalXp };
     },
     async loadUploads() {
       const snap = await uploadsCol.get();
@@ -108,9 +118,19 @@ export async function createClaudeStore({ db, user, assets, downloads }) {
     },
     async upload(qid, blob) {
       if (!assets) throw new Error('Hochladen ist hier nicht möglich.');
+      const prev = await readUpload(qid);
       const r = await assets.upload(blob);
-      await uploadsCol.doc(qid).set({ assetId: r.id, contentType: r.contentType });
-      return { assetId: r.id, url: r.url, contentType: r.contentType };
+      const u = cleanUpload({ assetId: r.id, contentType: r.contentType });
+      if (!u) throw new Error('unexpected asset id');
+      await uploadsCol.doc(qid).set({ assetId: u.assetId, contentType: u.contentType });
+      if (prev && prev.assetId !== u.assetId) {
+        try {
+          await assets.delete(prev.assetId);
+        } catch (err) {
+          console.warn('could not delete replaced asset', err);
+        }
+      }
+      return u;
     },
     async removeUpload(qid) {
       const u = await readUpload(qid);

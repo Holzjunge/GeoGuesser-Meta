@@ -266,3 +266,48 @@ test('download uses downloads.save', async () => {
   await store.download('geometa-2026-12-14.json', blob);
   assert.deepEqual(downloads.saved, [{ filename: 'geometa-2026-12-14.json', data: blob }]);
 });
+
+test('re-upload deletes the previous asset after the new doc is set', async () => {
+  const { store, db, assets } = await make();
+  const first = await store.upload('q1', new Blob([new Uint8Array([1])], { type: 'image/png' }));
+  const second = await store.upload('q1', new Blob([new Uint8Array([2])], { type: 'image/png' }));
+  assert.notEqual(first.assetId, second.assetId);
+  assert.ok(assets.calls.some(([op, id]) => op === 'delete' && id === first.assetId));
+  assert.equal(db.docs.get(`${BASE}/lists/uploads/q1`).assetId, second.assetId);
+  assert.equal(second.url, `/_blob/${second.assetId}`);
+});
+
+test('re-upload still succeeds when deleting the old asset fails', async (t) => {
+  const assets = fakeAssets();
+  const warn = t.mock.method(console, 'warn', () => {});
+  const failing = { ...assets.api, delete: async () => { throw new Error('boom'); } };
+  const db2 = fakeDb();
+  const s2 = await createClaudeStore({ db: db2.api, user: fakeUser(), assets: failing, downloads: null });
+  await s2.upload('q1', new Blob([new Uint8Array([1])], { type: 'image/png' }));
+  const up = await s2.upload('q1', new Blob([new Uint8Array([2])], { type: 'image/png' }));
+  assert.equal(db2.docs.get(`${BASE}/lists/uploads/q1`).assetId, up.assetId);
+  assert.equal(warn.mock.callCount(), 1);
+});
+
+test('addXp with stale cache adds to the fresh server value', async () => {
+  const { store, db } = await make({ fromCache: true });
+  const path = `${BASE}/lists/meta/main`;
+  db.docs.set(path, Object.freeze({ totalXp: 500 }));
+  db.stale.set(path, Object.freeze({ totalXp: 100 }));
+  assert.deepEqual(await store.addXp(10), { totalXp: 510 });
+  assert.deepEqual(db.writes(), [['set', path, { totalXp: 510 }]]);
+});
+
+test('addXp starts from 0 and rejects invalid deltas', async () => {
+  const { store, db } = await make();
+  assert.deepEqual(await store.addXp(20), { totalXp: 20 });
+  assert.deepEqual(await store.addXp(5), { totalXp: 25 });
+  for (const bad of [-1, NaN, Infinity, '5']) await assert.rejects(store.addXp(bad));
+  assert.equal(db.docs.get(`${BASE}/lists/meta/main`).totalXp, 25);
+});
+
+test('saveMeta ignores non-finite totalXp', async () => {
+  const { store, db } = await make();
+  await assert.rejects(store.saveMeta({ totalXp: NaN }));
+  assert.deepEqual(db.writes(), []);
+});

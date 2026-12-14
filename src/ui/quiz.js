@@ -72,8 +72,7 @@ export function renderQuiz(ctx, chapter) {
     try {
       const { progress, xp } = applyAnswer(ctx.state.progress[q.id], q, correct, Date.now());
       await store.saveProgress(q.id, progress);
-      const meta = await store.loadMeta();
-      await store.saveMeta({ totalXp: meta.totalXp + xp });
+      if (xp > 0) await store.addXp(xp);
       gained += xp;
       await ctx.refresh();
     } catch (err) {

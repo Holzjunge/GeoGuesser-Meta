@@ -80,3 +80,12 @@ test('setItem failing (quota) keeps memory as source of truth', async () => {
   await s.saveProgress('c', { streak: 3, correct: 3, wrong: 0, lastSeen: 3 });
   assert.deepEqual(Object.keys(await s.loadProgress()).sort(), ['a', 'b', 'c']);
 });
+
+test('addXp adds to stored meta', async () => {
+  const s = createLocalStore(fakeStorage());
+  assert.deepEqual(await s.addXp(10), { totalXp: 10 });
+  assert.deepEqual(await s.addXp(20), { totalXp: 30 });
+  assert.deepEqual(await s.loadMeta(), { totalXp: 30 });
+  await assert.rejects(s.addXp(-1));
+  await assert.rejects(s.addXp(NaN));
+});

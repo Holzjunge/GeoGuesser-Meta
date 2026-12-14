@@ -78,6 +78,13 @@ export function createLocalStore(storage = defaultStorage()) {
     async saveMeta(meta) {
       write('meta', { totalXp: meta.totalXp });
     },
+    async addXp(delta) {
+      if (!Number.isFinite(delta) || delta < 0) throw new Error('invalid xp delta');
+      const stored = read('meta')?.totalXp;
+      const totalXp = (Number.isFinite(stored) ? stored : 0) + delta;
+      write('meta', { totalXp });
+      return { totalXp };
+    },
     async loadUploads() {
       const out = {};
       for (const [qid, u] of Object.entries(uploads())) {

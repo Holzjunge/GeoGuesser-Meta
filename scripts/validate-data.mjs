@@ -59,7 +59,16 @@ export function validate(content, { fileExists }) {
 }
 
 export async function loadFromDisk() {
-  const fetchJson = async (p) => JSON.parse(await readFile(path.join(root, p), 'utf8'));
+  const fetchJson = async (p) => {
+    let text;
+    try {
+      text = await readFile(path.join(root, p), 'utf8');
+    } catch (err) {
+      if (err.code === 'ENOENT') throw Object.assign(new Error(`nicht gefunden: ${p}`), { code: 'NOT_FOUND' });
+      throw err;
+    }
+    return JSON.parse(text);
+  };
   return loadContent(fetchJson);
 }
 

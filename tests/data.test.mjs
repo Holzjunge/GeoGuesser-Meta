@@ -53,10 +53,24 @@ test('loadContent tolerates missing chapter files and builds byId', async () => 
     'data/q/a.json': [{ id: 'x' }],
   };
   const content = await loadContent(async (p) => {
-    if (!(p in files)) throw new Error('404');
+    if (!(p in files)) throw Object.assign(new Error('404'), { code: 'NOT_FOUND' });
     return files[p];
   });
   assert.deepEqual(content.chapters.map((c) => c.id), ['a', 'b']);
   assert.equal(content.questions.length, 1);
   assert.equal(content.byId.get('x').id, 'x');
+});
+
+test('loadContent rejects on malformed chapter JSON instead of emptying it', async () => {
+  const files = {
+    'data/chapters.json': [{ id: 'a', order: 1 }],
+    'data/countries.json': {},
+  };
+  await assert.rejects(
+    loadContent(async (p) => {
+      if (p in files) return files[p];
+      return JSON.parse('{ kaputt');
+    }),
+    SyntaxError,
+  );
 });

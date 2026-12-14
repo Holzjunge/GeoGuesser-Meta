@@ -74,6 +74,12 @@ async function run(browser, base, width, height) {
   assert.equal(await page.locator('.chapter').count(), 11, `${label}: 11 chapters`);
   assert.equal((await page.locator('#rank').textContent()).trim(), 'Anfänger', `${label}: rank`);
   assert.equal(await headerXp(page), 0, `${label}: xp starts at 0`);
+  await page.locator('#sync-hint:not([hidden])').waitFor();
+  assert.equal(
+    (await page.locator('#sync-hint').textContent()).trim(),
+    'Nicht angemeldet – Fortschritt nur auf diesem Gerät',
+    `${label}: sync hint`,
+  );
   await noHorizontalScroll(page, `${label} home`);
   if (shots) await page.screenshot({ path: join(shots, `home-${width}.png`), fullPage: true });
 

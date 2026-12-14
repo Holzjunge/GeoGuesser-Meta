@@ -55,6 +55,8 @@ a { color: inherit; }
 }
 .rank { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .rank .bar { flex: 1; max-width: 260px; --track: rgb(0 0 0 / .3); --fill: #f3f8f4; }
+.sync-hint { margin: 0; padding: 6px 20px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); text-align: center; }
+.sync-hint[hidden] { display: none; }
 .rank-up { color: var(--accent); }
 .xp { font-weight: 600; justify-self: end; }
 @media (max-width: 560px) {

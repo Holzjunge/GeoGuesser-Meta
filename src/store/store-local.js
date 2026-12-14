@@ -64,6 +64,7 @@ export function createLocalStore(storage = defaultStorage()) {
   return {
     kind: 'local',
     canUpload: true,
+    canDownload: true,
     synced: false,
 
     async loadProgress() {

@@ -41,8 +41,10 @@ export function renderExport(ctx) {
   return [
     h('h1', {}, 'Export'),
     h('p', { class: 'lead' }, 'Sichere deinen Fortschritt und deine eigenen Bilder als Datei, oder spiele eine solche Datei wieder ein. Beim Import bleibt jeweils der weitere Fortschritt erhalten.'),
+    store.canDownload === false && h('p', { class: 'note', id: 'download-hint' },
+      'Das Speichern von Dateien ist hier nicht möglich. Der Export ist in dieser Ansicht nicht verfügbar.'),
     h('div', { class: 'actions' },
-      exportBtn,
+      store.canDownload !== false && exportBtn,
       h('label', { class: 'file-btn' }, 'Importieren …', input),
     ),
     status,

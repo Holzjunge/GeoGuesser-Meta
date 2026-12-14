@@ -1,6 +1,7 @@
 // App start: wires store + content into the views; boot code at the bottom.
 import { loadContent } from './data.js';
 import { createLocalStore } from './store/store-local.js';
+import { pickStore } from './store/pick-store.js';
 import { initRouter, render, currentView, parseView } from './router.js';
 import { h } from './ui/dom.js';
 import { renderHeader } from './ui/header.js';
@@ -17,6 +18,14 @@ const VIEWS = {
   kapitel: renderChapter,
   quiz: renderQuiz,
 };
+
+// The "not signed in" note shows only once the store choice is final (pickStore settled on local).
+let hintVisible = false;
+// Shows the hint in the running app without re-rendering the current view.
+function showSyncHint() {
+  hintVisible = true;
+  document.getElementById('sync-hint').hidden = false;
+}
 
 export function startApp({ store, content }) {
   const main = document.getElementById('view');
@@ -35,7 +44,7 @@ export function startApp({ store, content }) {
         store.loadUploads(),
       ]);
       ctx.state = { progress, meta, uploads };
-      renderHeader(content, meta, uploads);
+      renderHeader(content, meta, uploads, { showSyncHint: hintVisible && !store.synced });
       navMissing.textContent = `Fehlende Bilder (${missingQuestions(content, uploads).length})`;
     },
     rerender: () => render(currentView()),
@@ -73,7 +82,7 @@ export function startApp({ store, content }) {
   return render(currentView());
 }
 
-// ---- Boot (a later task swaps the store here) ----
+// ---- Boot: local store first, swapped for the cloud store once it is served ----
 
 // Missing file (HTTP 404) → Error with code NOT_FOUND (empty chapter); every other failure throws.
 async function fetchJson(path) {
@@ -99,7 +108,12 @@ async function boot() {
     );
     return;
   }
-  await startApp({ store: createLocalStore(), content });
+  const local = createLocalStore();
+  // Render at once with local data, without the hint (the choice is not final yet).
+  await startApp({ store: local, content });
+  const store = await pickStore({ claude: window.claude, local });
+  if (store !== local) await startApp({ store, content });
+  else showSyncHint();
 }
 
 boot();

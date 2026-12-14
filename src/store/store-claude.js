@@ -64,6 +64,7 @@ export async function createClaudeStore({ db, user, assets, downloads }) {
   return {
     kind: 'claude',
     canUpload: assets !== null && assets !== undefined,
+    canDownload: downloads !== null && downloads !== undefined,
     synced: true,
 
     async loadProgress() {

@@ -4,8 +4,12 @@ let handler = null;
 export const currentView = () => location.hash.replace(/^#/, '') || 'home';
 
 // onView(view) renders one view; render() calls it, and every hash change does too.
+let listening = false;
+
 export function initRouter(onView) {
   handler = onView;
+  if (listening) return; // a later startApp only swaps the handler
+  listening = true;
   window.addEventListener('hashchange', () => render(currentView()));
 }
 

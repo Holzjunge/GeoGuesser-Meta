@@ -64,3 +64,19 @@ test('missing global localStorage does not throw', async () => {
   await s.saveMeta({ totalXp: 1 });
   assert.equal((await s.loadMeta()).totalXp, 1);
 });
+
+test('setItem failing (quota) keeps memory as source of truth', async () => {
+  const st = fakeStorage();
+  st.setItem('geometa:uploads', JSON.stringify({ old: { assetId: 'local-old', url: 'data:image/png;base64,AQ==', contentType: 'image/png' } }));
+  st.setItem('geometa:progress', JSON.stringify({ a: { streak: 1, correct: 1, wrong: 0, lastSeen: 1 } }));
+  st.setItem = () => { throw new Error('QuotaExceededError'); };
+  const s = createLocalStore(st);
+  await s.upload('new', new Blob([new Uint8Array([1])], { type: 'image/png' }));
+  assert.deepEqual(Object.keys(await s.loadUploads()).sort(), ['new', 'old']);
+  await s.readUploadBlob('new');
+  await s.removeUpload('old');
+  assert.deepEqual(Object.keys(await s.loadUploads()), ['new']);
+  await s.saveProgress('b', { streak: 2, correct: 2, wrong: 0, lastSeen: 2 });
+  await s.saveProgress('c', { streak: 3, correct: 3, wrong: 0, lastSeen: 3 });
+  assert.deepEqual(Object.keys(await s.loadProgress()).sort(), ['a', 'b', 'c']);
+});

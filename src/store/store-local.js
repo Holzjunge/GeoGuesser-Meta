@@ -32,18 +32,22 @@ function dataUrlToBlob(url) {
 }
 
 export function createLocalStore(storage = defaultStorage()) {
-  const mem = new Map(); // used when storage is missing or throws
+  const mem = new Map(); // source of truth after first read; storage is write-through
   const read = (key) => {
-    try {
-      if (storage) {
-        const v = storage.getItem(PREFIX + key);
-        if (v !== null && v !== undefined) return JSON.parse(v);
-        return mem.has(key) ? JSON.parse(mem.get(key)) : null;
+    if (!mem.has(key)) {
+      let raw = null;
+      try {
+        raw = storage ? storage.getItem(PREFIX + key) : null;
+      } catch {
+        raw = null;
       }
-    } catch {
-      /* fall through to memory */
+      mem.set(key, raw ?? 'null');
     }
-    return mem.has(key) ? JSON.parse(mem.get(key)) : null;
+    try {
+      return JSON.parse(mem.get(key));
+    } catch {
+      return null;
+    }
   };
   const write = (key, value) => {
     const s = JSON.stringify(value);

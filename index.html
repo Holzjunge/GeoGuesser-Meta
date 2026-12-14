@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeoMeta</title>
+<meta name="claude:search" content="GeoMeta ist ein Bild-Quiz zum GeoGuessr-Meta-Wissen in elf Kapiteln, von Flaggen über Poller bis Nummernschilder. Man sieht ein Bild, wählt aus vier Ländern und lernt aus der Erklärung; richtige Antworten bringen XP und neue Ränge. Schlichte Oberfläche mit Kapitelliste und Fortschrittsbalken, hell und dunkel. Auch: Quiz, Lernkarten, GeoGuessr-Meta-Trainer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Public+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="src/main.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#home">GeoMeta</a>
+  <div class="rank" id="rank-box" aria-live="polite">
+    <span id="rank">…</span>
+    <div class="bar" role="progressbar" aria-labelledby="rank" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="rank-fill"></span></div>
+    <span id="rank-pct" class="num">0 %</span>
+  </div>
+  <span id="xp" class="xp num">0 XP</span>
+</header>
+<main id="view" tabindex="-1"></main>
+<footer class="foot">
+  <nav>
+    <a href="#home">Kapitel</a>
+    <a href="#fehlend" id="nav-missing">Fehlende Bilder</a>
+    <a href="#export">Export</a>
+  </nav>
+</footer>
+</body>
+</html>

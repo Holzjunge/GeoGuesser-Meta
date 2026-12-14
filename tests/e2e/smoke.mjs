@@ -99,6 +99,7 @@ async function run(browser, base, width, height) {
   await page.locator('.answer', { hasText: countries[q.answer] }).click();
   await page.locator('.feedback').waitFor();
   assert.ok((await page.locator('.feedback').textContent()).includes(q.explain), `${label}: explanation shown`);
+  assert.equal(await page.locator('.feedback .own-image input[type=file]').count(), 1, `${label}: own-image upload on feedback`);
   const xp = await headerXp(page);
   assert.ok(xp > 0, `${label}: xp > 0 after correct answer`);
   if (shots) await page.screenshot({ path: join(shots, `quiz-${width}.png`), fullPage: true });
@@ -114,6 +115,50 @@ async function run(browser, base, width, height) {
   await page.locator('.missing-item').first().waitFor();
   assert.ok((await page.locator('main').textContent()).includes('Flagge von Monaco'), `${label}: missing label`);
   await noHorizontalScroll(page, `${label} fehlend`);
+
+  // Upload: a PDF is rejected, a 3000x2000 PNG is shrunk to <= 1600 px and the question leaves the list
+  const countText = async () => Number((await page.locator('#nav-missing').textContent()).replace(/\D/g, ''));
+  const playable = async () => {
+    await page.goto(base + '#kapitel-flags');
+    await page.locator('.row-count').first().waitFor();
+    const t = await page.locator('.row-count').allTextContents();
+    return t.reduce((n, x) => n + Number(x.split('/')[1]), 0);
+  };
+  const playableBefore = await playable();
+  await page.goto(base + '#fehlend');
+  await page.locator('.missing-item').first().waitFor();
+  const itemsBefore = await page.locator('.missing-item').count();
+  const navBefore = await countText();
+  assert.equal(itemsBefore, navBefore, `${label}: list and menu counter agree`);
+  const monaco = page.locator('.missing-item', { hasText: 'Flagge von Monaco' });
+  await monaco.locator('input[type=file]').setInputFiles({ name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 not an image') });
+  await monaco.locator('.upload-status.error').waitFor();
+  assert.ok((await monaco.locator('.upload-status').textContent()).includes('Bild konnte nicht gelesen werden'), `${label}: pdf error`);
+  assert.equal(await page.locator('.missing-item').count(), itemsBefore, `${label}: list unchanged after pdf`);
+  assert.equal(await countText(), navBefore, `${label}: counter unchanged after pdf`);
+  const png = Buffer.from(await page.evaluate(async () => {
+    const c = document.createElement('canvas');
+    c.width = 3000; c.height = 2000;
+    const g = c.getContext('2d');
+    g.fillStyle = '#c33'; g.fillRect(0, 0, 3000, 2000);
+    const b = await new Promise((r) => c.toBlob(r, 'image/png'));
+    return [...new Uint8Array(await b.arrayBuffer())];
+  }));
+  await monaco.locator('input[type=file]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: png });
+  await page.locator('.note[role=status]:not([hidden])').waitFor();
+  assert.equal(await page.locator('.missing-item').count(), itemsBefore - 1, `${label}: item left the list`);
+  assert.equal(await countText(), navBefore - 1, `${label}: counter dropped by one`);
+  const dims = await page.evaluate(async () => {
+    const entry = Object.entries(localStorage).find(([k]) => k.endsWith('uploads'));
+    const [, u] = Object.entries(JSON.parse(entry[1]))[0];
+    const img = new Image();
+    img.src = u.url;
+    await img.decode();
+    return { w: img.naturalWidth, h: img.naturalHeight, url: u.url.slice(0, 15) };
+  });
+  assert.ok(dims.w <= 1600 && dims.h <= 1600 && dims.w > 0, `${label}: stored image <= 1600 px (${dims.w}x${dims.h})`);
+  assert.equal(dims.url, 'data:image/jpeg', `${label}: stored as jpeg`);
+  assert.equal(await playable(), playableBefore + 1, `${label}: question is playable now`);
 
   // Export / import
   await page.goto(base + '#export');

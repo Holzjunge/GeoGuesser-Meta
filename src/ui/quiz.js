@@ -4,6 +4,7 @@ import { buildOptions, pickRound } from '../logic/round.js';
 import { h, bar, pctOf, answerLabel } from './dom.js';
 import { rankOf } from './header.js';
 import { NO_PLAYABLE } from './chapter.js';
+import { uploadControl } from './missing.js';
 
 function picture(q, uploads) {
   const upload = uploads[q.id];
@@ -58,6 +59,35 @@ export function renderQuiz(ctx, chapter) {
     );
   }
 
+  // Feedback screen: put an own picture over the existing one, or remove it again.
+  function ownImageControls(q) {
+    if (!store.canUpload) return null;
+    const note = h('p', { class: 'upload-status', role: 'status', 'aria-live': 'polite' });
+    const wrap = h('div', { class: 'upload own-image' });
+    const draw = () => {
+      const has = !!ctx.state.uploads[q.id];
+      wrap.replaceChildren(
+        uploadControl(ctx, q, { label: 'Eigenes Bild hochladen', onDone: (msg, ok) => {
+          if (ok) { draw(); note.textContent = 'Eigenes Bild gespeichert.'; }
+        } }),
+        has && h('button', { type: 'button', class: 'btn secondary', onclick: async () => {
+          try {
+            await store.removeUpload(q.id);
+            await ctx.refresh();
+            note.textContent = 'Eigenes Bild entfernt.';
+          } catch (err) {
+            console.warn(err);
+            note.textContent = 'Das Bild konnte nicht entfernt werden.';
+          }
+          draw();
+        } }, 'Eigenes Bild entfernen'),
+        note,
+      );
+    };
+    draw();
+    return wrap;
+  }
+
   async function answer(q, value, buttons, options) {
     const correct = value === q.answer;
     buttons.forEach((b, k) => {
@@ -92,6 +122,7 @@ export function renderQuiz(ctx, chapter) {
       h('p', {}, q.explain),
       photoCredit(q, ctx.state.uploads),
       saveError && h('p', { class: 'note error' }, saveError),
+      ownImageControls(q),
       h('div', { class: 'actions' }, next),
     ].filter(Boolean));
     gainedEl.textContent = `+${gained} XP`;

@@ -1,0 +1,13 @@
+[
+  { "id": "basics", "title": "Fahrseite & Grundlagen", "prompt": "Welches Land?", "order": 1 },
+  { "id": "flags", "title": "Flaggen", "prompt": "Zu welchem Land gehört diese Flagge?", "order": 2 },
+  { "id": "script", "title": "Schrift & Sprache", "prompt": "Welches Land?", "order": 3 },
+  { "id": "domains", "title": "Domains & Vorwahlen", "prompt": "Welches Land?", "order": 4 },
+  { "id": "camera", "title": "Kamera & Google-Auto", "prompt": "Welches Land?", "order": 5 },
+  { "id": "bollards", "title": "Poller", "prompt": "Welches Land?", "order": 6 },
+  { "id": "plates", "title": "Nummernschilder", "prompt": "Welches Land?", "order": 7 },
+  { "id": "signs", "title": "Verkehrsschilder", "prompt": "Welches Land?", "order": 8 },
+  { "id": "markings", "title": "Fahrbahnmarkierungen", "prompt": "Welches Land?", "order": 9 },
+  { "id": "poles", "title": "Strommasten & Pfähle", "prompt": "Welches Land?", "order": 10 },
+  { "id": "landscape", "title": "Landschaft, Boden & Architektur", "prompt": "Welches Land?", "order": 11 }
+]

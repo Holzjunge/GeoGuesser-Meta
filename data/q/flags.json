@@ -1,0 +1,27 @@
+[
+  {
+    "id": "flags-pl-1", "chapter": "flags", "tier": 1,
+    "image": { "kind": "flag", "src": "img/flags/pl.svg" },
+    "answer": "PL", "distractors": ["ID", "MC", "AT"],
+    "explain": "Polen: oben Weiß, unten Rot. Indonesien und Monaco haben oben Rot und unten Weiß, also genau umgekehrt."
+  },
+  {
+    "id": "flags-ua-1", "chapter": "flags", "tier": 1,
+    "image": { "kind": "flag", "src": "img/flags/ua.svg" },
+    "answer": "UA", "distractors": ["SE", "KZ", "RO"],
+    "explain": "Ukraine: zwei waagerechte Streifen, oben Blau, unten Gelb. Schweden hat dagegen ein gelbes Kreuz auf blauem Grund."
+  },
+  {
+    "id": "flags-id-1", "chapter": "flags", "tier": 2,
+    "image": { "kind": "flag", "src": "img/flags/id.svg" },
+    "answer": "ID", "distractors": ["MC", "PL", "SG"],
+    "explain": "Indonesien: oben Rot, unten Weiß, Seitenverhältnis 2:3. Monaco sieht fast gleich aus, die Flagge ist aber schmaler (4:5)."
+  },
+  {
+    "id": "flags-mc-1", "chapter": "flags", "tier": 3,
+    "image": { "kind": "missing" },
+    "missingLabel": "Flagge von Monaco",
+    "answer": "MC", "distractors": ["ID", "PL", "SG"],
+    "explain": "Monaco: oben Rot, unten Weiß, fast quadratisches Format (4:5). Der Unterschied zu Indonesien liegt im Seitenverhältnis."
+  }
+]

@@ -1,0 +1,113 @@
+// localStorage-backed store: fallback when not signed in, local dev, tests.
+const PREFIX = 'geometa:';
+
+function defaultStorage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function toBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+async function blobToDataUrl(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return `data:${blob.type || 'application/octet-stream'};base64,${toBase64(bytes)}`;
+}
+
+function dataUrlToBlob(url) {
+  const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(url);
+  if (!m) throw new Error('invalid data URL');
+  const bin = atob(m[3]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: m[1] });
+}
+
+export function createLocalStore(storage = defaultStorage()) {
+  const mem = new Map(); // used when storage is missing or throws
+  const read = (key) => {
+    try {
+      if (storage) {
+        const v = storage.getItem(PREFIX + key);
+        if (v !== null && v !== undefined) return JSON.parse(v);
+        return mem.has(key) ? JSON.parse(mem.get(key)) : null;
+      }
+    } catch {
+      /* fall through to memory */
+    }
+    return mem.has(key) ? JSON.parse(mem.get(key)) : null;
+  };
+  const write = (key, value) => {
+    const s = JSON.stringify(value);
+    mem.set(key, s);
+    try {
+      storage?.setItem(PREFIX + key, s);
+    } catch {
+      /* memory copy remains */
+    }
+  };
+
+  const uploads = () => read('uploads') ?? {};
+
+  return {
+    kind: 'local',
+    canUpload: true,
+    synced: false,
+
+    async loadProgress() {
+      return read('progress') ?? {};
+    },
+    async saveProgress(qid, progress) {
+      write('progress', { ...(read('progress') ?? {}), [qid]: progress });
+    },
+    async loadMeta() {
+      return { totalXp: 0, ...(read('meta') ?? {}) };
+    },
+    async saveMeta(meta) {
+      write('meta', { totalXp: meta.totalXp });
+    },
+    async loadUploads() {
+      const out = {};
+      for (const [qid, u] of Object.entries(uploads())) {
+        out[qid] = { assetId: u.assetId, url: u.url, contentType: u.contentType };
+      }
+      return out;
+    },
+    async upload(qid, blob) {
+      const entry = {
+        assetId: `local-${qid}`,
+        url: await blobToDataUrl(blob),
+        contentType: blob.type || 'application/octet-stream',
+      };
+      write('uploads', { ...uploads(), [qid]: entry });
+      return { ...entry };
+    },
+    async removeUpload(qid) {
+      const { [qid]: _gone, ...rest } = uploads();
+      write('uploads', rest);
+    },
+    async readUploadBlob(qid) {
+      const u = uploads()[qid];
+      if (!u) throw new Error(`no upload for ${qid}`);
+      return dataUrlToBlob(u.url);
+    },
+    download(filename, blob) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  };
+}

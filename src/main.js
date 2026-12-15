@@ -2,6 +2,7 @@
 import { loadContent } from './data.js';
 import { createLocalStore } from './store/store-local.js';
 import { pickStore } from './store/pick-store.js';
+import { createSaveQueue } from './save-queue.js';
 import { initRouter, render, currentView, parseView } from './router.js';
 import { h } from './ui/dom.js';
 import { renderHeader } from './ui/header.js';
@@ -32,28 +33,25 @@ export function startApp({ store, content }) {
   const navMissing = document.getElementById('nav-missing');
   let token = 0;
 
-  // Answer saves run one after another so writes to the same doc keep their order.
-  let saves = Promise.resolve();
+  // Answer saves run one after another so writes to the same doc keep their order;
+  // a hung save rejects after 15 s and holds up a refresh for at most 3 s.
+  const saves = createSaveQueue();
 
   const ctx = {
     store,
     content,
     state: { progress: {}, meta: { totalXp: 0 }, uploads: {} },
-    // Queues fn behind earlier saves; the returned promise settles with fn's result.
-    enqueueSave(fn) {
-      const p = saves.then(fn);
-      saves = p.catch(() => {});
-      return p;
-    },
+    // Queues fn behind earlier saves; the returned promise settles with fn's result (or a timeout).
+    enqueueSave: (fn) => saves.enqueue(fn),
     // Header + menu from ctx.state (no store read).
     updateHeader() {
       const { meta, uploads } = ctx.state;
       renderHeader(content, meta, uploads, { showSyncHint: hintVisible && !store.synced });
       navMissing.textContent = `Fehlende Bilder (${missingQuestions(content, uploads).length})`;
     },
-    // Reloads progress/meta/uploads from the store (after pending saves) and updates header + menu.
+    // Reloads progress/meta/uploads from the store (after pending saves, max 3 s) and updates header + menu.
     async refresh() {
-      await saves;
+      await saves.settled();
       const [progress, meta, uploads] = await Promise.all([
         store.loadProgress(),
         store.loadMeta(),

@@ -89,8 +89,14 @@ test('rankFor', () => {
   const z = rankFor(0, 0);
   assert.equal(z.name, 'Anfänger');
   assert.ok(Number.isFinite(z.pct));
-  assert.equal(rankFor(10, 100).index, 1);
+  assert.deepEqual(RANKS.map(r => r.at), [0, 0.01, 0.05, 0.15, 0.40, 0.85]);
+  assert.equal(rankFor(1, 100).index, 1);
+  assert.equal(rankFor(10, 100).index, 2);
   assert.equal(rankFor(10, 100).pct, 50);
+  assert.equal(rankFor(84, 100).index, 4);
+  assert.equal(rankFor(84, 100).pct, 97); // 44/45 = 97.8 → floored, never shows 100 before the rank
+  assert.equal(rankFor(85, 100).name, 'Profi');
+  assert.equal(rankFor(0.999, 100).pct, 99);
   assert.deepEqual(RANKS.map(r => r.name), ['Anfänger', 'Entdecker', 'Erfahren', 'Fortgeschritten', 'Experte', 'Profi']);
 });
 

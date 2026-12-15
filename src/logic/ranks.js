@@ -2,11 +2,11 @@ import { isPlayable } from './round.js';
 
 export const RANKS = [
   { name: 'Anfänger', at: 0 },
-  { name: 'Entdecker', at: 0.05 },
-  { name: 'Erfahren', at: 0.15 },
-  { name: 'Fortgeschritten', at: 0.35 },
-  { name: 'Experte', at: 0.6 },
-  { name: 'Profi', at: 0.9 },
+  { name: 'Entdecker', at: 0.01 },
+  { name: 'Erfahren', at: 0.05 },
+  { name: 'Fortgeschritten', at: 0.15 },
+  { name: 'Experte', at: 0.40 },
+  { name: 'Profi', at: 0.85 },
 ];
 
 export function maxXp(qs, uploads) {
@@ -21,6 +21,6 @@ export function rankFor(xp, max) {
   if (!nextRank) return { index, name: RANKS[index].name, next: null, pct: 100 };
   const lo = RANKS[index].at * max;
   const hi = nextRank.at * max;
-  const pct = hi > lo ? Math.round(((xp - lo) / (hi - lo)) * 100) : 0;
+  const pct = hi > lo ? Math.floor(((xp - lo) / (hi - lo)) * 100) : 0;
   return { index, name: RANKS[index].name, next: nextRank.name, pct: Math.min(100, Math.max(0, pct)) };
 }

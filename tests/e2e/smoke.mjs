@@ -112,6 +112,13 @@ async function run(browser, base, width, height) {
   const xp = await headerXp(page);
   assert.ok(xp > 0, `${label}: xp > 0 after correct answer`);
   if (shots) await page.screenshot({ path: join(shots, `quiz-${width}.png`), fullPage: true });
+  // "Weiter" is one-shot: a double tap moves on by exactly one question.
+  await page.evaluate(() => {
+    const next = document.querySelector('.feedback .actions .btn');
+    next.click();
+    next.click();
+  });
+  assert.match(await page.locator('.quiz-meta').textContent(), /Frage 2 von/, `${label}: double tap skips no question`);
 
   // XP survives reload (localStorage)
   await page.goto(base + '#home');

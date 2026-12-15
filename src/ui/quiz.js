@@ -88,29 +88,27 @@ export function renderQuiz(ctx, chapter) {
     return wrap;
   }
 
-  async function answer(q, value, buttons, options) {
+  // Feedback shows at once; the save runs in the background, in order with earlier saves.
+  function answer(q, value, buttons, options) {
     const correct = value === q.answer;
     buttons.forEach((b, k) => {
       b.disabled = true;
       if (options[k] === q.answer) b.classList.add('ok');
       else if (options[k] === value) b.classList.add('bad');
     });
-    const fb = h('div', { class: 'feedback', 'aria-live': 'polite' });
-    box.append(fb);
     if (correct) right++;
-    let saveError = null;
-    try {
-      const { progress, xp } = applyAnswer(ctx.state.progress[q.id], q, correct, Date.now());
-      await store.saveProgress(q.id, progress);
-      if (xp > 0) await store.addXp(xp);
-      gained += xp;
-      await ctx.refresh();
-    } catch (err) {
-      console.warn(err);
-      saveError = 'Die Antwort konnte nicht gespeichert werden.';
-    }
+    const { progress, xp } = applyAnswer(ctx.state.progress[q.id], q, correct, Date.now());
+    ctx.state.progress = { ...ctx.state.progress, [q.id]: progress };
+    ctx.state.meta = { ...ctx.state.meta, totalXp: ctx.state.meta.totalXp + xp };
+    gained += xp;
+    ctx.updateHeader();
+
+    const fb = h('div', { class: 'feedback', 'aria-live': 'polite' });
     const last = i === round.length - 1;
+    let advanced = false;
     const next = h('button', { type: 'button', class: 'btn', onclick: () => {
+      if (advanced) return; // one-shot: a double tap must not skip a question
+      advanced = true;
       i++;
       if (last) showResult();
       else showQuestion();
@@ -121,12 +119,21 @@ export function renderQuiz(ctx, chapter) {
         correct ? 'Richtig!' : `Falsch. Richtig ist: ${answerLabel(q.answer, content.countries)}`),
       h('p', {}, q.explain),
       photoCredit(q, ctx.state.uploads),
-      saveError && h('p', { class: 'note error' }, saveError),
       ownImageControls(q),
       h('div', { class: 'actions' }, next),
     ].filter(Boolean));
+    box.append(fb);
     gainedEl.textContent = `+${gained} XP`;
     next.focus();
+
+    ctx.enqueueSave(async () => {
+      await store.saveProgress(q.id, progress);
+      if (xp > 0) await store.addXp(xp);
+    }).catch((err) => {
+      console.warn(err);
+      fb.querySelector('.actions')
+        ?.before(h('p', { class: 'note error' }, 'Die Antwort konnte nicht gespeichert werden.'));
+    });
   }
 
   function showResult() {

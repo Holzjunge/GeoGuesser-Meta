@@ -32,20 +32,35 @@ export function startApp({ store, content }) {
   const navMissing = document.getElementById('nav-missing');
   let token = 0;
 
+  // Answer saves run one after another so writes to the same doc keep their order.
+  let saves = Promise.resolve();
+
   const ctx = {
     store,
     content,
     state: { progress: {}, meta: { totalXp: 0 }, uploads: {} },
-    // Reloads progress/meta/uploads from the store and updates header + menu.
+    // Queues fn behind earlier saves; the returned promise settles with fn's result.
+    enqueueSave(fn) {
+      const p = saves.then(fn);
+      saves = p.catch(() => {});
+      return p;
+    },
+    // Header + menu from ctx.state (no store read).
+    updateHeader() {
+      const { meta, uploads } = ctx.state;
+      renderHeader(content, meta, uploads, { showSyncHint: hintVisible && !store.synced });
+      navMissing.textContent = `Fehlende Bilder (${missingQuestions(content, uploads).length})`;
+    },
+    // Reloads progress/meta/uploads from the store (after pending saves) and updates header + menu.
     async refresh() {
+      await saves;
       const [progress, meta, uploads] = await Promise.all([
         store.loadProgress(),
         store.loadMeta(),
         store.loadUploads(),
       ]);
       ctx.state = { progress, meta, uploads };
-      renderHeader(content, meta, uploads, { showSyncHint: hintVisible && !store.synced });
-      navMissing.textContent = `Fehlende Bilder (${missingQuestions(content, uploads).length})`;
+      ctx.updateHeader();
     },
     rerender: () => render(currentView()),
   };

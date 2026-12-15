@@ -109,6 +109,9 @@ async function run(browser, base, width, height) {
   await page.locator('.feedback').waitFor();
   assert.ok((await page.locator('.feedback').textContent()).includes(q.explain), `${label}: explanation shown`);
   assert.equal(await page.locator('.feedback .own-image input[type=file]').count(), 1, `${label}: own-image upload on feedback`);
+  const strayText = await page.locator('.feedback .own-image').evaluate((el) =>
+    [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent));
+  assert.deepEqual(strayText, [], `${label}: no stray text (e.g. "false") in the own-image controls`);
   const xp = await headerXp(page);
   assert.ok(xp > 0, `${label}: xp > 0 after correct answer`);
   if (shots) await page.screenshot({ path: join(shots, `quiz-${width}.png`), fullPage: true });

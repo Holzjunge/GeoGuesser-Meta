@@ -66,7 +66,7 @@ export function renderQuiz(ctx, chapter) {
     const wrap = h('div', { class: 'upload own-image' });
     const draw = () => {
       const has = !!ctx.state.uploads[q.id];
-      wrap.replaceChildren(
+      wrap.replaceChildren(...[
         uploadControl(ctx, q, { label: 'Eigenes Bild hochladen', onDone: (msg, ok) => {
           if (ok) { draw(); note.textContent = 'Eigenes Bild gespeichert.'; }
         } }),
@@ -82,7 +82,7 @@ export function renderQuiz(ctx, chapter) {
           draw();
         } }, 'Eigenes Bild entfernen'),
         note,
-      );
+      ].filter(Boolean));
     };
     draw();
     return wrap;

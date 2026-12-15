@@ -24,7 +24,7 @@ Fragen stehen in `data/q/<kapitel>.json` (ein Array je Kapitel, Kapitel in
 `data/chapters.json`, Ländernamen in `data/countries.json`):
 
 ```json
-{ "id": "bollard-pl-1", "chapter": "bollards", "tier": 1,
+{ "id": "bollards-pl-1", "chapter": "bollards", "tier": 1,
   "prompt": "Welches Land?",
   "image": { "kind": "svg", "src": "img/svg/bollards/bollards-pl-1.svg" },
   "answer": "PL", "distractors": ["CZ", "SK", "LT"],

@@ -15,6 +15,7 @@ function fromBase64(data) {
   return bytes;
 }
 
+const QID = /^[a-z0-9-]+$/;
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 export async function buildExport(store, now = new Date()) {
@@ -56,7 +57,10 @@ function validate(data) {
     return 'Die Datei enthält keine gültigen XP-Daten.';
   }
   if (!Array.isArray(data.uploads)) return 'Die Datei enthält keine gültige Bilderliste.';
+  const badId = 'Die Datei enthält eine ungültige Fragen-ID.';
+  if (!Object.keys(data.progress).every((k) => QID.test(k))) return badId;
   for (const u of data.uploads) {
+    if (isObj(u) && typeof u.qid === 'string' && !QID.test(u.qid)) return badId;
     if (!isObj(u) || typeof u.qid !== 'string' || typeof u.contentType !== 'string' || typeof u.data !== 'string') {
       return 'Die Datei enthält ein ungültiges Bild.';
     }

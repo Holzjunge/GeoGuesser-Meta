@@ -66,19 +66,19 @@ test('failed import leaves existing progress unchanged', async () => {
 
 test('merge keeps the higher correct+wrong per question and max totalXp', async () => {
   const s = createLocalStore(fakeStorage());
-  await s.saveProgress('A', p(5, 2, 4));
-  await s.saveProgress('C', p(2, 0, 2));
+  await s.saveProgress('a', p(5, 2, 4));
+  await s.saveProgress('c', p(2, 0, 2));
   await s.saveMeta({ totalXp: 100 });
   const data = {
     app: 'geometa', version: 1, exportedAt: 'x', meta: { totalXp: 40 },
-    progress: { A: p(1, 0, 1), B: p(4, 1, 3), C: p(2, 0, 9) },
+    progress: { a: p(1, 0, 1), b: p(4, 1, 3), c: p(2, 0, 9) },
     uploads: [],
   };
   const res = await applyImport(s, data);
   const prog = await s.loadProgress();
-  assert.deepEqual(prog.A, p(5, 2, 4));
-  assert.deepEqual(prog.B, p(4, 1, 3));
-  assert.deepEqual(prog.C, p(2, 0, 2)); // tie: keep existing
+  assert.deepEqual(prog.a, p(5, 2, 4));
+  assert.deepEqual(prog.b, p(4, 1, 3));
+  assert.deepEqual(prog.c, p(2, 0, 2)); // tie: keep existing
   assert.equal(res.progress, 1);
   assert.equal((await s.loadMeta()).totalXp, 100);
 });
@@ -134,4 +134,18 @@ test('duplicate upload qids are counted once', async () => {
   const u = { qid: 'a', contentType: 'image/png', data: btoa('\x02') };
   const res = await applyImport(s, base({ uploads: [u, u] }));
   assert.equal(res.uploads, 1);
+});
+
+test('import rejects progress keys and upload qids outside [a-z0-9-]', async () => {
+  for (const key of ['../x', 'A', 'a/b', '', 'a b', '__proto__']) {
+    const r1 = parseImport(JSON.stringify(base({ progress: { [key]: p(1, 0, 1) } })));
+    assert.equal(r1.ok, false, `progress key ${JSON.stringify(key)}`);
+    assert.match(r1.error, /Frage/);
+    const r2 = parseImport(JSON.stringify(base({ uploads: [{ qid: key, contentType: 'image/png', data: btoa('\x02') }] })));
+    assert.equal(r2.ok, false, `upload qid ${JSON.stringify(key)}`);
+  }
+  const s = createLocalStore(fakeStorage());
+  await assert.rejects(applyImport(s, base({ progress: { 'x/y': p(1, 0, 1) } })));
+  assert.deepEqual(await s.loadProgress(), {});
+  assert.equal(parseImport(JSON.stringify(base({ progress: { 'flags-de-1': p(1, 0, 1) } }))).ok, true);
 });

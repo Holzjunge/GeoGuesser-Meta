@@ -60,12 +60,20 @@ export function createLocalStore(storage = defaultStorage()) {
   };
 
   const uploads = () => read('uploads') ?? {};
+  let downloads = null; // set by useDownloads when running on claude.ai
 
   return {
     kind: 'local',
     canUpload: true,
-    canDownload: true,
+    // Inside claude.ai only the downloads capability can save files (see useDownloads).
+    canDownload: !globalThis.claude,
     synced: false,
+
+    // On claude.ai: save files through the downloads capability (null: not possible).
+    useDownloads(d) {
+      downloads = d ?? null;
+      this.canDownload = downloads !== null;
+    },
 
     async loadProgress() {
       return read('progress') ?? {};
@@ -111,7 +119,10 @@ export function createLocalStore(storage = defaultStorage()) {
       if (!u) throw new Error(`no upload for ${qid}`);
       return dataUrlToBlob(u.url);
     },
-    download(filename, blob) {
+    async download(filename, blob) {
+      if (downloads) return downloads.save({ filename, data: blob });
+      // The <a download> path is for local dev only; inside claude.ai it does nothing.
+      if (!this.canDownload || globalThis.claude) throw new Error('Download ist hier nicht möglich.');
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

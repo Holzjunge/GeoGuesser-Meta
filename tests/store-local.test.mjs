@@ -89,3 +89,40 @@ test('addXp adds to stored meta', async () => {
   await assert.rejects(s.addXp(-1));
   await assert.rejects(s.addXp(NaN));
 });
+
+test('useDownloads routes download through downloads.save', async () => {
+  const s = createLocalStore(fakeStorage());
+  const saved = [];
+  s.useDownloads({ save: async (o) => void saved.push(o) });
+  assert.equal(s.canDownload, true);
+  const blob = new Blob(['x'], { type: 'application/json' });
+  await s.download('a.json', blob);
+  assert.deepEqual(saved, [{ filename: 'a.json', data: blob }]);
+});
+
+test('useDownloads(null) disables download', async () => {
+  const s = createLocalStore(fakeStorage());
+  s.useDownloads(null);
+  assert.equal(s.canDownload, false);
+  await assert.rejects(s.download('a.json', new Blob(['x'])), /nicht möglich/);
+});
+
+test('without downloads, download refuses when window.claude exists', async () => {
+  globalThis.claude = { use: async () => null };
+  try {
+    const s = createLocalStore(fakeStorage());
+    await assert.rejects(s.download('a.json', new Blob(['x'])), /nicht möglich/);
+  } finally {
+    delete globalThis.claude;
+  }
+});
+
+test('canDownload starts false inside claude.ai, true in dev', () => {
+  assert.equal(createLocalStore(fakeStorage()).canDownload, true);
+  globalThis.claude = {};
+  try {
+    assert.equal(createLocalStore(fakeStorage()).canDownload, false);
+  } finally {
+    delete globalThis.claude;
+  }
+});

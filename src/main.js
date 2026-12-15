@@ -113,7 +113,11 @@ async function boot() {
   await startApp({ store: local, content });
   const store = await pickStore({ claude: window.claude, local });
   if (store !== local) await startApp({ store, content });
-  else showSyncHint();
+  else {
+    showSyncHint();
+    // useDownloads may have changed canDownload: refresh the export view if it is open.
+    if (currentView() === 'export') render('export');
+  }
 }
 
 boot();

@@ -167,6 +167,8 @@ a.row:hover .row-title { text-decoration: underline; }
 .pic img.flag { max-width: 78%; max-height: 78%; box-shadow: 0 0 0 1px var(--line); }
 .pic-text {
   font: 800 clamp(30px, 8vw, 56px)/1.05 var(--head);
+  /* Khmer/Tibetan are missing on some devices: web fonts (loaded only for these scripts). */
+  font-family: 'Archivo', 'Noto Sans Khmer', 'Noto Serif Tibetan', 'Arial Narrow', system-ui, sans-serif;
   text-align: center;
   padding: 20px;
   overflow-wrap: anywhere;
